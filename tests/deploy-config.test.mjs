@@ -569,7 +569,7 @@ describe('self-host installer at /install.sh', () => {
   });
 
   it('documents the worldmonitor.app URL wherever the one-liner appears', () => {
-    for (const file of ['README.md', 'SELF_HOSTING.md', 'scripts/install.sh']) {
+    for (const file of ['README-upstream.md', 'SELF_HOSTING.md', 'scripts/install.sh']) {
       const text = readFileSync(resolve(__dirname, '..', file), 'utf8');
       assert.match(text, /curl -fsSL https:\/\/www\.worldmonitor\.app\/install\.sh \| bash/, file);
       assert.doesNotMatch(text, /raw\.githubusercontent\.com\/koala73\/worldmonitor\/main\/scripts\/install\.sh/, file);

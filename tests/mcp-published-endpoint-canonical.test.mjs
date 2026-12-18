@@ -176,8 +176,8 @@ describe('published MCP URLs are the canonical endpoint (#9722)', () => {
     );
   });
 
-  // The places a user copies the URL from when setting up a connector. Each
-  // must carry the canonical endpoint itself, not merely avoid a wrong one.
+  // The places a user copies the URL from when setting up a connector. The
+  // fork README documents fork scope, not the upstream MCP endpoint.
   it('connector setup surfaces carry the canonical endpoint', () => {
     const plugin = JSON.parse(readFileSync(join(ROOT, 'claude-plugin/.mcp.json'), 'utf8'));
     assert.equal(plugin.mcpServers.worldmonitor.url, MCP_CANONICAL_ENDPOINT);
@@ -193,7 +193,6 @@ describe('published MCP URLs are the canonical endpoint (#9722)', () => {
       'src/config/mcp-agent-clients.ts',
       'pro-test/src/welcome/Agents.tsx',
       'antigravity-plugin/README.md',
-      'README.md',
     ]) {
       assert.ok(
         readFileSync(join(ROOT, file), 'utf8').includes(MCP_CANONICAL_ENDPOINT),
