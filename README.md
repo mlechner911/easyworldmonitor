@@ -1,9 +1,10 @@
-# World Monitor
+# EasyWorldMonitor
 
-[简体中文](README.zh-CN.md) | [日本語](README.ja-JP.md) | [Русский](README.ru.md)
+> **Independent fork — not the official World Monitor project.** This repository is maintained at [mlechner911/easyworldmonitor](https://github.com/mlechner911/easyworldmonitor) and is based on [koala73/worldmonitor](https://github.com/koala73/worldmonitor).
+>
+> **Fork status:** The application still contains upstream functionality; no features have been removed yet. This fork is being adapted for self-hosted use and a technical-data focus on Europe and Germany. Hosted integrations and features outside that scope are planned for removal or replacement. The sections below are largely inherited from upstream and do not define this fork's long-term scope.
 
-**Real-time global intelligence dashboard** — AI-powered news aggregation, geopolitical monitoring, and infrastructure tracking in a unified situational awareness interface.
-Curated news & OSINT feeds from attributed global providers, live conflict, maritime, aviation, market, cyber, and climate layers — one live map.
+**A self-hosted World Monitor fork focused on technical data for Europe and Germany.**
 
 **[▶ Open the free dashboard](https://www.worldmonitor.app/dashboard?utm_source=github&utm_medium=readme&utm_campaign=readme_funnel&utm_content=hero_free)**
 — no signup, no trial clock. &nbsp;·&nbsp;

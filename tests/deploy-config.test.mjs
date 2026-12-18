@@ -2465,6 +2465,7 @@ describe('docker runtime dependency guardrails', () => {
       '@upstash/ratelimit',
       '@upstash/redis',
       'convex',
+      'redis',
     ]);
     assert.deepEqual(
       Object.keys(runtimeLock.packages[''].dependencies).sort(),

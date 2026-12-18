@@ -326,6 +326,7 @@
     "marked": "^17.0.3",
     "papaparse": "^5.5.3",
     "pmtiles": "^4.4.0",
+    "redis": "4.7.1",
     "satellite.js": "^6.0.2",
     "stream-json": "file:vendor/stream-json",
     "supercluster": "^8.0.1",

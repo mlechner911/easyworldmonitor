@@ -89,6 +89,18 @@ const { isAllowedDomain: isAllowedRssDomain } = await import(
   pathToFileURL(path.join(sharedResourceRoot, 'api/_rss-allowed-domain-match.js')).href
 );
 
+if (process.env.LOCAL_API_MODE === 'docker' && process.env.REDIS_URL) {
+  const { createClient } = await import('redis');
+  globalThis.__easyWorldMonitorRedisClientFactory = (url) => {
+    const client = createClient({ url });
+    client.on('error', (error) => {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error('[redis] native Redis client error:', message);
+    });
+    return client;
+  };
+}
+
 const brotliCompressAsync = promisify(brotliCompress);
 const LOCAL_API_TRANSPORT_HEADER = 'x-worldmonitor-local-token';
 const MAX_REGISTRATION_BODY_BYTES = 16 * 1024;

@@ -5,7 +5,8 @@
   "dependencies": {
     "@upstash/ratelimit": "2.2.4",
     "@upstash/redis": "1.41.1",
-    "convex": "1.51.2"
+    "convex": "1.51.2",
+    "redis": "4.7.1"
   },
   "overrides": {
     "esbuild": "0.28.1",

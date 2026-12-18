@@ -1258,8 +1258,6 @@ export const VOLATILE_INVENTORY_CLAIM_RE = new RegExp(
 export const ACQUISITION_CLAIM_ROOTS = [
   'index.html',
   'README.md',
-  'README.zh-CN.md',
-  'README.ja-JP.md',
   'server.json',
   'cli',
   'docs',
@@ -1299,7 +1297,7 @@ const ACQUISITION_CLAIM_EXTENSIONS = /\.(?:astro|html|json|md|mdx|mjs|txt)$/;
 
 function isCurrentAcquisitionClaimSurface(path) {
   return (
-    ['index.html', 'README.md', 'README.zh-CN.md', 'README.ja-JP.md', 'server.json', 'cli/README.md',
+    ['index.html', 'README.md', 'server.json', 'cli/README.md',
       'pro-test/index.html', 'pro-test/welcome.html', 'scripts/build-agent-skills-index.mjs'].includes(path)
     || /^docs\/.+\.(?:md|mdx)$/.test(path)
     || /^public\/[^/]+\.(?:md|txt|json)$/.test(path)

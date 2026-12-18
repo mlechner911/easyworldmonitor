@@ -34,9 +34,7 @@ const advertisedAgentCardToolCount = () => {
 const displayPrice = (price) => (Number.isInteger(price) ? String(price) : price.toFixed(2));
 
 const REQUIRED_ACQUISITION_CLAIM_ROOTS = [
-  'README.ja-JP.md',
   'README.md',
-  'README.zh-CN.md',
   'blog-site/src/content/blog',
   'cli',
   'docs',
@@ -109,7 +107,6 @@ function applicationJsonLd(path) {
 const ACQUISITION_ROOTS = [
   'index.html',
   'README.md',
-  'README.zh-CN.md',
   'server.json',
   'cli',
   'docs',
@@ -167,7 +164,7 @@ describe('public product facts generation contract', () => {
     assertAcquisitionClaimRootClosure(ACQUISITION_CLAIM_ROOTS);
     assert.throws(
       () => assertAcquisitionClaimRootClosure(
-        ACQUISITION_CLAIM_ROOTS.filter((path) => path !== 'README.ja-JP.md'),
+        ACQUISITION_CLAIM_ROOTS.filter((path) => path !== 'README.md'),
       ),
       /Expected values to be strictly deep-equal/,
       'deleting one registered acquisition root must fail closed',

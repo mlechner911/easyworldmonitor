@@ -3,6 +3,19 @@ import { unwrapEnvelope } from './seed-envelope.js';
 import { getRpcNoStoreReasonFromPayload } from './cache-contract.js';
 import { buildUpstreamEvent, getUsageScope, sendToAxiom } from './usage.js';
 
+type DirectRedisClient = {
+  connect(): Promise<unknown>;
+  get(key: string): Promise<string | null>;
+  set(key: string, value: string, options: { EX: number; NX?: boolean }): Promise<string | null>;
+  del(key: string): Promise<number>;
+};
+type DirectRedisClientFactory = (url: string) => DirectRedisClient;
+
+declare global {
+  var __easyWorldMonitorRedisClient: Promise<DirectRedisClient> | undefined;
+  var __easyWorldMonitorRedisClientFactory: DirectRedisClientFactory | undefined;
+}
+
 // Default Upstash REST timeouts are tuned for production (Vercel ↔ Upstash
 // same-datacenter latency is sub-50ms, 1.5s leaves >20× headroom). They
 // become a problem only when running scripts that fan out 30+ parallel
@@ -31,8 +44,36 @@ function errMsg(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
+async function getDirectRedisClient(): Promise<DirectRedisClient> {
+  const url = process.env.REDIS_URL;
+  if (!url) throw new Error('Redis URL not configured');
+
+  // API handlers are bundled separately, so share one connection across bundles in this Node process.
+  if (!globalThis.__easyWorldMonitorRedisClient) {
+    const factory = globalThis.__easyWorldMonitorRedisClientFactory;
+    if (!factory) throw new Error('Native Redis client adapter is not registered');
+    const client = factory(url);
+    const connection = client.connect().then(() => client);
+    globalThis.__easyWorldMonitorRedisClient = connection;
+    void connection.catch(() => {
+      if (globalThis.__easyWorldMonitorRedisClient === connection) {
+        globalThis.__easyWorldMonitorRedisClient = undefined;
+      }
+    });
+  }
+  return globalThis.__easyWorldMonitorRedisClient;
+}
+
+export function __setDirectRedisClientFactoryForTests(factory?: DirectRedisClientFactory): void {
+  globalThis.__easyWorldMonitorRedisClientFactory = factory;
+  globalThis.__easyWorldMonitorRedisClient = undefined;
+}
+
 function hasRemoteRedisConfig(): boolean {
-  return Boolean(process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN);
+  return Boolean(
+    process.env.REDIS_URL
+    || (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN),
+  );
 }
 
 /**
@@ -92,6 +133,27 @@ async function readCachedJsonInternal(
       const value = sidecarCacheGet(key);
       return value == null ? { status: 'miss' } : { status: 'hit', value };
     } catch (error) {
+      return { status: 'error', error };
+    }
+  }
+
+  if (process.env.REDIS_URL) {
+    try {
+      const finalKey = raw ? key : prefixKey(key);
+      const result = await (await getDirectRedisClient()).get(finalKey);
+      const readAt = performance.now();
+      if (timing) {
+        timing.headersAt = readAt;
+        timing.bodyAt = readAt;
+      }
+      if (!result) return { status: 'miss' };
+      const parsed = JSON.parse(result);
+      return {
+        status: 'hit',
+        value: unwrapSeedEnvelope ? unwrapEnvelope(parsed).data : parsed,
+      };
+    } catch (error) {
+      if (timing) timing.failure = isRedisReadTimeout(error) ? 'timeout' : 'error';
       return { status: 'error', error };
     }
   }
@@ -165,6 +227,10 @@ export async function getRawJson(key: string): Promise<unknown | null> {
     const { sidecarCacheGet } = await import('./sidecar-cache.js');
     return sidecarCacheGet(key);
   }
+  if (process.env.REDIS_URL) {
+    const result = await (await getDirectRedisClient()).get(key);
+    return result ? unwrapEnvelope(JSON.parse(result)).data : null;
+  }
   const url = process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
   if (!url || !token) throw new Error('Redis credentials not configured');
@@ -227,6 +293,14 @@ export async function getCachedRawString(key: string): Promise<string | null> {
     const v = sidecarCacheGet(key);
     return typeof v === 'string' ? v : null;
   }
+  if (process.env.REDIS_URL) {
+    try {
+      return await (await getDirectRedisClient()).get(key);
+    } catch (err) {
+      console.warn('[redis] getCachedRawString failed:', errMsg(err));
+      return null;
+    }
+  }
   const url = process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
   if (!url || !token) return null;
@@ -268,6 +342,19 @@ export async function setCachedJson(key: string, value: unknown, ttlSeconds: num
   if (process.env.LOCAL_API_MODE === 'tauri-sidecar') {
     const { sidecarCacheSet } = await import('./sidecar-cache.js');
     return sidecarCacheSet(key, value, ttlSeconds);
+  }
+
+  if (process.env.REDIS_URL) {
+    try {
+      const payload = JSON.stringify(value);
+      if (payload === undefined) return false;
+      const finalKey = raw ? key : prefixKey(key);
+      const result = await (await getDirectRedisClient()).set(finalKey, payload, { EX: ttlSeconds });
+      return result === 'OK';
+    } catch (err) {
+      console.warn('[redis] setCachedJson failed:', errMsg(err));
+      return false;
+    }
   }
 
   const url = process.env.UPSTASH_REDIS_REST_URL;
@@ -325,6 +412,20 @@ export async function setCachedJsonIfAbsent(
   if (process.env.LOCAL_API_MODE === 'tauri-sidecar') {
     const { sidecarCacheSetIfAbsent } = await import('./sidecar-cache.js');
     return sidecarCacheSetIfAbsent(key, value, ttlSeconds);
+  }
+
+  if (process.env.REDIS_URL) {
+    try {
+      const payload = JSON.stringify(value);
+      if (payload === undefined) return false;
+      const finalKey = raw ? key : prefixKey(key);
+      const result = await (await getDirectRedisClient()).set(finalKey, payload, { EX: ttlSeconds, NX: true });
+      return result === 'OK';
+    } catch (err) {
+      onError?.(err);
+      console.warn('[redis] setCachedJsonIfAbsent failed:', errMsg(err));
+      return false;
+    }
   }
 
   const url = process.env.UPSTASH_REDIS_REST_URL;
@@ -681,7 +782,10 @@ export async function getCachedJsonBatch(keys: string[], raw = false): Promise<M
  */
 export function isRedisConfigured(): boolean {
   if (process.env.LOCAL_API_MODE === 'tauri-sidecar') return true;
-  return Boolean(process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN);
+  return Boolean(
+    process.env.REDIS_URL
+    || (process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN),
+  );
 }
 
 export type RedisPipelineCommand = Array<string | number>;
@@ -1360,6 +1464,16 @@ export async function getHashFieldsBatchStrict(
  * @param raw - When true, skips the environment prefix (use for global keys like entitlements)
  */
 export async function deleteRedisKey(key: string, raw = false): Promise<void> {
+  if (process.env.REDIS_URL) {
+    try {
+      const finalKey = raw ? key : prefixKey(key);
+      await (await getDirectRedisClient()).del(finalKey);
+    } catch (err) {
+      console.warn('[redis] deleteRedisKey failed:', errMsg(err));
+    }
+    return;
+  }
+
   const url = process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
   if (!url || !token) return;

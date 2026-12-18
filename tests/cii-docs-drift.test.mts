@@ -27,7 +27,7 @@ it('current public and translated CII claims use the published formula version',
   assert.ok(pulseCiiVersion, `${pulsePath} must record a CII methodologyVersion`);
 
   const paths = [
-    'README.md', 'README.ru.md', 'README.ja-JP.md', 'README.zh-CN.md',
+    'README.md',
     'public/ai-search.md', 'public/llms.txt', 'public/llms-full.txt',
     'public/home.md', 'public/agent-view.json', 'docs/PRESS_KIT.md',
     'docs/health-endpoints.mdx', 'docs/zh/health-endpoints.mdx',
